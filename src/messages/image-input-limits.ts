@@ -133,7 +133,12 @@ export async function processImageInput(
     mimeType: image.mimeType,
     autoResizeImages,
     passThroughMimeType,
-    limits: { ...DEFAULT_IMAGE_RESIZE_OPTIONS, ...options.resizeOptions },
+    limits: {
+      maxWidth: options.resizeOptions?.maxWidth ?? DEFAULT_IMAGE_RESIZE_OPTIONS.maxWidth,
+      maxHeight: options.resizeOptions?.maxHeight ?? DEFAULT_IMAGE_RESIZE_OPTIONS.maxHeight,
+      maxBytes: options.resizeOptions?.maxBytes ?? DEFAULT_IMAGE_RESIZE_OPTIONS.maxBytes,
+      jpegQuality: options.resizeOptions?.jpegQuality ?? DEFAULT_IMAGE_RESIZE_OPTIONS.jpegQuality,
+    },
   }, options.signal);
 
   if (!result.ok) {

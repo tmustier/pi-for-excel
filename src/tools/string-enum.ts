@@ -8,11 +8,11 @@
  */
 
 import { StringEnum as piStringEnum } from "@earendil-works/pi-ai";
-import type { TUnsafe } from "typebox";
+import { Type, type TUnsafe } from "typebox";
 
 export function StringEnum<const T extends readonly string[]>(
   values: T,
   options?: { description?: string; default?: T[number] },
 ): TUnsafe<T[number]> {
-  return piStringEnum(values, options);
+  return Type.Unsafe<T[number]>(piStringEnum(values, options));
 }

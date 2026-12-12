@@ -131,7 +131,7 @@ void test("Office streaming sends every Copilot API through the configured proxy
     ["gpt-5.4-nano", "/responses", "individual"],
     ["claude-haiku-4.5", "/v1/messages?beta=true", "individual"],
     ["gpt-6-luna", "/responses", "individual"],
-    ["gemini-3.8-flash", "/chat/completions", "individual"],
+    ["gemini-4-neon", "/chat/completions", "individual"],
     ["gpt-5.4-nano", "/responses", "business"],
     ["gpt-5.4-nano", "/responses", "enterprise"],
   ] as const) {

@@ -5,7 +5,6 @@ import {
   createModels,
   fauxAssistantMessage,
   fauxProvider,
-  type Model,
   type StreamOptions,
 } from "@earendil-works/pi-ai";
 
@@ -52,19 +51,32 @@ void test("connection API selects the Codex WebSocket bridge only for ChatGPT GP
       });
       const models = createModels();
       models.setProvider(faux.provider);
-      let streamedModel: Model<string> | undefined;
-      faux.setResponses([(_context, _options, _state, model) => {
-        streamedModel = model;
+      let requestedUrl = "";
+      faux.setResponses([async (_context, options) => {
+        assert.ok(options?.fetch);
+        await options.fetch("https://chatgpt.com/backend-api/codex/responses");
         return fauxAssistantMessage("done");
       }]);
 
       const stream = await createOfficeStreamFn(
         () => Promise.resolve(`https://proxy-${index}.example`),
         models,
-      )(faux.getModel(), { messages: [] });
+      )(faux.getModel(), { messages: [] }, {
+        fetch: (input) => {
+          requestedUrl = input instanceof Request ? input.url : String(input);
+          return Promise.resolve(new Response("ok"));
+        },
+      });
       await stream.result();
 
-      assert.equal(streamedModel?.baseUrl.includes("pi_transport=codex-websocket"), row.expectedTransport);
+      const request = new URL(requestedUrl);
+      if (row.provider === "openai") {
+        assert.equal(requestedUrl, "https://chatgpt.com/backend-api/codex/responses");
+        continue;
+      }
+      assert.equal(request.origin, `https://proxy-${index}.example`);
+      assert.equal(request.searchParams.get("url"), "https://chatgpt.com/backend-api/codex/responses");
+      assert.equal(request.searchParams.get("pi_transport") === "codex-websocket", row.expectedTransport);
     }
   });
 });

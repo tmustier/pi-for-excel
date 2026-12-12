@@ -48,9 +48,8 @@
     "check:unknown-burndown": "node scripts/check-unknown-burndown.mjs"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.124.0",
-    "@earendil-works/pi-agent-core": "1.4.0",
-    "@earendil-works/pi-ai": "1.4.0",
+    "@earendil-works/pi-agent-core": "1.10.0",
+    "@earendil-works/pi-ai": "1.10.0",
     "highlight.js": "^11.12.0",
     "lit": "^3.3.3",
     "lucide": "^1.87.0",

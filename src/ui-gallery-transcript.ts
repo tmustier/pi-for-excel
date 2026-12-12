@@ -5,8 +5,8 @@ import {
   fauxText,
   fauxThinking,
   fauxToolCall,
-  Type,
 } from "@earendil-works/pi-ai";
+import { Type } from "typebox";
 
 import { PiSidebar } from "./ui/pi-sidebar.js";
 import "./ui/tool-renderers.js";
