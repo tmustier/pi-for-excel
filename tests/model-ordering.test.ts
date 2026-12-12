@@ -118,11 +118,11 @@ void test("pickDefaultModel prefers the latest Opus for Anthropic-only setups", 
   assert.equal(selected.id, "claude-opus-5-5");
 });
 
-void test("current OpenAI providers select GPT-6.1 Sol as the default", () => {
+void test("current OpenAI providers select GPT-6.3 Astra as the default", () => {
   for (const provider of OPENAI_PROVIDERS) {
     const selected = pickDefaultModel([provider]);
     assert.equal(selected.provider, provider);
-    assert.equal(selected.id, "gpt-6.1-sol");
+    assert.equal(selected.id, "gpt-6.3-astra");
   }
 });
 
@@ -173,7 +173,7 @@ void test("Bedrock provider uses the browser-safe unsupported-provider stub", as
 void test("pickDefaultModel falls back to the OpenAI default when no provider is available", () => {
   const selected = pickDefaultModel([]);
   assert.equal(selected.provider, "openai");
-  assert.equal(selected.id, "gpt-6.1-sol");
+  assert.equal(selected.id, "gpt-6.3-astra");
 });
 
 void test("pickDefaultModel fallback follows the OpenAI catalogue instead of a fixed id", () => {
@@ -196,7 +196,7 @@ void test("pickDefaultModel falls back to the newest registered model when OpenA
   const runtime = createModels();
   runtime.setProvider({
     ...anthropic,
-    getModels: () => ["claude-sonnet-4-5", "claude-opus-5-5"].map((id) => getModel("anthropic", id)),
+    getModels: () => ["claude-sonnet-4-6", "claude-opus-5-5"].map((id) => getModel("anthropic", id)),
   });
 
   const selected = pickDefaultModelFromRuntime(runtime, []);
@@ -221,13 +221,13 @@ void test("pickDefaultModel never picks an unusable provider while a configured 
 void test("pickDefaultModel tolerates unknown provider names", () => {
   const selected = pickDefaultModel(["some-custom-gateway"]);
   assert.equal(selected.provider, "openai");
-  assert.equal(selected.id, "gpt-6.1-sol");
+  assert.equal(selected.id, "gpt-6.3-astra");
 });
 
-void test("pickDefaultModel prefers GPT-6.1 Sol when OpenAI and Anthropic are both available", () => {
+void test("pickDefaultModel prefers GPT-6.3 Astra when OpenAI and Anthropic are both available", () => {
   const selected = pickDefaultModel(["anthropic", "openai"]);
   assert.equal(selected.provider, "openai");
-  assert.equal(selected.id, "gpt-6.1-sol");
+  assert.equal(selected.id, "gpt-6.3-astra");
 });
 
 void test("openai compareModels does not mistake dated GPT-4o ids for newer versions", () => {

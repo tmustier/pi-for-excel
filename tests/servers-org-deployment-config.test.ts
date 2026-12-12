@@ -5,7 +5,6 @@ import {
   createModels,
   fauxAssistantMessage,
   fauxProvider,
-  type Model,
   type StreamOptions,
 } from "@earendil-works/pi-ai";
 
@@ -20,13 +19,17 @@ async function withBrowserBoundaries<T>(run: () => Promise<T>): Promise<T> {
   const hadDocument = Reflect.has(globalThis, "document");
   const previousDocument = Reflect.get(globalThis, "document");
   Reflect.set(globalThis, "document", new EventTarget());
-  Reflect.set(globalThis, "fetch", () => Promise.resolve(new Response("ok", {
-    status: 200,
-    headers: {
-      [PROXY_HEALTH_HEADER]: "1",
-      [CODEX_WEBSOCKET_BRIDGE_HEADER]: "1",
-    },
-  })));
+  Reflect.set(globalThis, "fetch", (input: RequestInfo | URL) => {
+    const response = new Response("ok", {
+      status: 200,
+      headers: {
+        [PROXY_HEALTH_HEADER]: "1",
+        [CODEX_WEBSOCKET_BRIDGE_HEADER]: "1",
+      },
+    });
+    Object.defineProperty(response, "url", { value: input instanceof Request ? input.url : String(input) });
+    return Promise.resolve(response);
+  });
   try {
     return await run();
   } finally {
@@ -52,9 +55,10 @@ void test("connection API selects the Codex WebSocket bridge only for ChatGPT GP
       });
       const models = createModels();
       models.setProvider(faux.provider);
-      let streamedModel: Model<string> | undefined;
-      faux.setResponses([(_context, _options, _state, model) => {
-        streamedModel = model;
+      let requestedUrl = "";
+      faux.setResponses([async (_context, options) => {
+        assert.ok(options?.fetch);
+        requestedUrl = (await options.fetch("https://chatgpt.com/backend-api/codex/responses")).url;
         return fauxAssistantMessage("done");
       }]);
 
@@ -64,7 +68,7 @@ void test("connection API selects the Codex WebSocket bridge only for ChatGPT GP
       )(faux.getModel(), { messages: [] });
       await stream.result();
 
-      assert.equal(streamedModel?.baseUrl.includes("pi_transport=codex-websocket"), row.expectedTransport);
+      assert.equal(new URL(requestedUrl).searchParams.get("pi_transport") === "codex-websocket", row.expectedTransport);
     }
   });
 });

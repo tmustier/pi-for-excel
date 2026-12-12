@@ -91,22 +91,15 @@ function assertDirectRequestAllowed(model: Model<Api>): void {
 
 type OfficeProxyTransport = "codex-websocket";
 
-function applyProxy(
-  model: Model<Api>,
+function proxiedFetch(
   proxyUrl: string,
-  transport?: OfficeProxyTransport,
-): Model<Api> {
-  if (!model.baseUrl) return model;
-  if (!/^https?:\/\//i.test(model.baseUrl)) return model;
-
-  const normalizedProxy = normalizeProxyUrl(proxyUrl);
-
-  if (model.baseUrl.startsWith(`${normalizedProxy}/?`)) return model;
-
-  const transportQuery = transport ? `pi_transport=${transport}&` : "";
-  return {
-    ...model,
-    baseUrl: `${normalizedProxy}/?${transportQuery}url=${encodeURIComponent(model.baseUrl)}`,
+  transport: OfficeProxyTransport | undefined,
+  innerFetch: typeof globalThis.fetch = globalThis.fetch,
+): typeof globalThis.fetch {
+  const prefix = `${normalizeProxyUrl(proxyUrl)}/?${transport ? `pi_transport=${transport}&` : ""}url=`;
+  return (input, init) => {
+    if (input instanceof Request) return innerFetch(new Request(`${prefix}${encodeURIComponent(input.url)}`, input), init);
+    return innerFetch(`${prefix}${encodeURIComponent(input instanceof URL ? input.href : input)}`, init);
   };
 }
 
@@ -616,15 +609,15 @@ export function createOfficeStreamFn(
       proxyTransport = "codex-websocket";
     }
 
-    const proxiedOptions: StreamOptions | undefined = proxyTransport
-      ? {
-          ...effectiveOptions,
-          sessionId: resolveCodexWebSocketBridgeSessionId(effectiveOptions?.sessionId),
-          transport: "sse",
-        }
-      : effectiveOptions;
+    const proxiedOptions: StreamOptions = {
+      ...effectiveOptions,
+      fetch: proxiedFetch(validated, proxyTransport, effectiveOptions?.fetch),
+      ...(proxyTransport
+        ? { sessionId: resolveCodexWebSocketBridgeSessionId(effectiveOptions?.sessionId), transport: "sse" }
+        : {}),
+    };
     return streamWithProviderFailure((requestOptions) => modelsRuntime.streamSimple(
-      applyProxy(normalizedModel, validated, proxyTransport),
+      normalizedModel,
       context,
       requestOptions,
     ), proxiedOptions);

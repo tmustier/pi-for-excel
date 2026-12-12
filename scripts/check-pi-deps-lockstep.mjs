@@ -10,9 +10,8 @@ import { promises as fs } from "node:fs";
  *   (no nested duplicates). Duplicate pi-ai copies mean two model registries
  *   that disagree about available models.
  *
- * - `typebox` must be pinned to the exact version pi-ai depends on, so the
- *   lockfile resolves ONE copy shared by first-party tool schemas and pi-ai's
- *   validation. Bump it together with the Pi packages.
+ * - `typebox` (first-party tool schemas) must be exact-pinned and resolve to
+ *   ONE copy. pi-ai no longer depends on it (pi 1.5 moved to pi-schema).
  *
  * (`@earendil-works/pi-web-ui` was removed entirely — the UI layer is
  * first-party now; see docs/ui-ownership.md.)
@@ -60,14 +59,6 @@ function failIfNotExactPins(entries) {
   for (const [name, version] of loose) {
     console.error(`  - ${name}: ${version}`);
   }
-  return true;
-}
-
-function failIfSchemaPackageDiffersFromPiAi(pkgVersion, lockPackages) {
-  const piAiSpec = lockPackages[`node_modules/${LOCKSTEP_PAIR[0]}`]?.dependencies?.[SCHEMA_PACKAGE];
-  if (piAiSpec === pkgVersion) return false;
-  console.error(`\n✗ ${SCHEMA_PACKAGE} is pinned to ${pkgVersion} but ${LOCKSTEP_PAIR[0]} depends on ${piAiSpec ?? "(none)"}.`);
-  console.error(`\nPin ${SCHEMA_PACKAGE} to the exact version pi-ai uses so a single copy is shared.`);
   return true;
 }
 
@@ -121,7 +112,6 @@ async function main() {
     failIfNotExactPins(packageJsonEntries) ||
     failIfNotLockstep("package.json", pairFrom(packageJsonEntries)) ||
     failIfNotLockstep("package-lock.json", pairFrom(lockEntries)) ||
-    failIfSchemaPackageDiffersFromPiAi(packageJsonDependencies[SCHEMA_PACKAGE], lockPackages) ||
     failIfDuplicateResolutions(lockPackages);
 
   if (hasErrors) {

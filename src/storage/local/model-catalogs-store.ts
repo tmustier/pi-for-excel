@@ -1,8 +1,13 @@
 import type {
   Api,
   Model,
+  ModelCost,
+  ModelInputLimits,
+  ModelInputModality,
+  ModelPromptCache,
   ModelsStore,
   ModelsStoreEntry,
+  ThinkingLevelMap,
 } from "@earendil-works/pi-ai";
 import {
   ModelCostSchema,
@@ -11,7 +16,7 @@ import {
   ModelPromptCacheSchema,
   ThinkingLevelMapSchema,
 } from "@earendil-works/pi-ai/providers/model-schema";
-import { ProviderCompatSchema } from "@earendil-works/pi-ai/providers/compat-schema";
+import { type ProviderCompat, ProviderCompatSchema } from "@earendil-works/pi-ai/providers/compat-schema";
 import { Type } from "typebox";
 import { Value } from "typebox/value";
 
@@ -28,15 +33,15 @@ const catalogModelSchema = Type.Object({
   provider: Type.String({ minLength: 1 }),
   baseUrl: Type.String(),
   reasoning: Type.Boolean(),
-  input: Type.Array(ModelInputModalitySchema),
-  cost: ModelCostSchema,
+  input: Type.Array(Type.Unsafe<ModelInputModality>(ModelInputModalitySchema)),
+  cost: Type.Unsafe<ModelCost>(ModelCostSchema),
   contextWindow: Type.Number(),
   maxTokens: Type.Number(),
   headers: Type.Optional(Type.Record(Type.String(), Type.String())),
-  thinkingLevelMap: Type.Optional(ThinkingLevelMapSchema),
-  promptCache: Type.Optional(ModelPromptCacheSchema),
-  inputLimits: Type.Optional(ModelInputLimitsSchema),
-  compat: Type.Optional(ProviderCompatSchema),
+  thinkingLevelMap: Type.Optional(Type.Unsafe<ThinkingLevelMap>(ThinkingLevelMapSchema)),
+  promptCache: Type.Optional(Type.Unsafe<ModelPromptCache>(ModelPromptCacheSchema)),
+  inputLimits: Type.Optional(Type.Unsafe<ModelInputLimits>(ModelInputLimitsSchema)),
+  compat: Type.Optional(Type.Unsafe<ProviderCompat>(ProviderCompatSchema)),
 });
 
 const catalogEntrySchema = Type.Object({

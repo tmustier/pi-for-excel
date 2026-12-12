@@ -1,5 +1,5 @@
-import type { AgentTool, AgentToolResult, AgentToolUpdateCallback } from "@earendil-works/pi-agent-core";
-import type { Static, TSchema } from "typebox";
+import type { AgentTool, AgentToolParams, AgentToolResult, AgentToolUpdateCallback } from "@earendil-works/pi-agent-core";
+import type { TSchema } from "typebox";
 import { Value } from "typebox/value";
 
 import type { ExecutionMode } from "../execution/mode.js";
@@ -56,7 +56,7 @@ export interface ApprovalPrecheck<TParameters extends TSchema, TDetails> {
   alwaysCheckBeforeApproval?: boolean;
   checkBeforeApproval?: (
     toolCallId: string,
-    params: Static<TParameters>,
+    params: AgentToolParams<TParameters>,
   ) => Promise<ApprovalPrecheckResult<TDetails>>;
 }
 
@@ -167,7 +167,7 @@ function wrapTool<TParameters extends TSchema, TDetails>(
   async function run(
     mode: ReturnType<typeof getToolExecutionMode>,
     toolCallId: string,
-    params: Static<TParameters>,
+    params: AgentToolParams<TParameters>,
     signal: AbortSignal | undefined,
     onUpdate: AgentToolUpdateCallback<TDetails> | undefined,
   ): Promise<AgentToolResult<TDetails>> {

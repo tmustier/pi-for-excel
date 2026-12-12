@@ -48,8 +48,8 @@ Manual gateway metadata is a save-time snapshot. Existing entries retain saved l
 ## Runtime upgrades
 
 - Dependabot checks npm dependencies **daily**. The `pi-stack` group keeps `@earendil-works/pi-ai` and `@earendil-works/pi-agent-core` in one PR. Review and merge it by hand after an Excel smoke test; it is no longer needed for new models.
-- `npm run check` includes `scripts/check-pi-deps-lockstep.mjs`, which enforces the dependency policy below (`pi-ai` === `pi-agent-core`, exact pins, single shared `pi-ai` copy in the lockfile, `typebox` pinned to the version `pi-ai` depends on).
-- Dependabot ignores `typebox`: it is bumped by hand as part of a pi-stack bump, to whatever `npm view @earendil-works/pi-ai@<version> dependencies.typebox` says. A Dependabot PR that bumps `typebox` on its own fails the lockstep check by design.
+- `npm run check` includes `scripts/check-pi-deps-lockstep.mjs`, which enforces the dependency policy below (`pi-ai` === `pi-agent-core`, exact pins, single shared `pi-ai` and `typebox` copies in the lockfile).
+- `typebox` is only used by first-party schemas: since pi 1.5, pi-ai and pi-agent-core accept any JSON Schema and no longer depend on it. It is exact-pinned and updated like any other dependency. pi-ai's own schemas (`@earendil-works/pi-ai/providers/model-schema`) are pi-schema schemas, so wrap them in `Type.Unsafe<T>()` with pi-ai's exported type when composing them into a TypeBox schema.
 - Upgrade when a model needs a transport (`api`) the add-in does not have yet; the catalogue drops such entries until then.
 
 ## Step-by-step
@@ -88,7 +88,6 @@ npm view @earendil-works/pi-agent-core versions --json
 
 ```bash
 npm install @earendil-works/pi-ai@<version> @earendil-works/pi-agent-core@<version> --save-exact
-npm install typebox@"$(npm view @earendil-works/pi-ai@<version> dependencies.typebox)" --save-exact
 ```
 
 ### 4) Verify the new model IDs exist in the registry
@@ -131,7 +130,7 @@ We intentionally avoid pinning exact versioned IDs now. Instead we:
     - Important: IDs like `claude-opus-4-20250514` are treated as **major only** (`40`) and the `YYYYMMDD` part is considered a separate date suffix by `modelRecencyScore()`.
   - **OpenAI (`openai` + `openai-codex`):** latest general GPT (`gpt-5.x`, `gpt-6.x`, and later majors) *if* its version >= latest Codex, then latest Codex
     - GPT-5.6 and GPT-6 have named tiers and no bare alias. Same-version tier order is Sol, Astra, Terra, Luna, so GPT-5.6 orders as `gpt-5.6-sol` → `gpt-5.6-terra` → `gpt-5.6-luna`.
-    - `gpt-6.1-sol` scores as `61`; `gpt-6-sol` scores as `60`; `gpt-5.6-sol` scores as `56`; `gpt-5.5` scores as `55`; `gpt-5.3-codex` scores as `53`.
+    - `gpt-6.3-astra` scores as `63`; `gpt-6.1-sol` scores as `61`; `gpt-6-sol` scores as `60`; `gpt-5.6-sol` scores as `56`; `gpt-5.5` scores as `55`; `gpt-5.3-codex` scores as `53`.
     - Major-only GPT-5 IDs are also handled (`gpt-5`, `gpt-5-pro`, `gpt-5-codex`).
     - Where a plain ID exists, it beats same-version suffixed variants (`gpt-5.5` before `gpt-5.5-pro`, `gpt-5` before `gpt-5-pro`).
   - **Google (API key):** latest `gemini-*-pro*` (regex: `/^gemini-.*-pro/i`)
@@ -148,7 +147,7 @@ We intentionally avoid pinning exact versioned IDs now. Instead we:
 
 - Pick the default model via provider-aware rules:
   - Anthropic is a small special-case: latest Opus by default while Fable is in the registry but unavailable; Sonnet and Fable remain fallbacks if Opus is absent.
-  - OpenAI (`openai` + `openai-codex`) prefers the newest general GPT when it is at least as new as Codex, with Codex as fallback; the current default is GPT-6.1 Sol
+  - OpenAI (`openai` + `openai-codex`) prefers the newest general GPT when it is at least as new as Codex, with Codex as fallback; the current default is GPT-6.3 Astra (the newest version wins over tier, so a newer Astra beats an older Sol)
   - otherwise `DEFAULT_MODEL_RULES` filters and sorts the injected `Models` catalogue by recency
 
 - Populate thinking controls from `getSupportedThinkingLevels()` instead of provider-specific hardcoded lists. This keeps model-level maps authoritative and ensures `xhigh` and `max` remain distinct.
