@@ -303,10 +303,9 @@ if (prompt) {
           const messages = session.messages;
           const start = messages.findLastIndex((m) => m.role === 'user' && text(m.content) === ${JSON.stringify(prompt)});
           if (start < 0) continue;
-          const last = messages[messages.length - 1];
-          if (last.role !== 'assistant' || ['toolUse', 'pending'].includes(last.stopReason)) return resolve(null);
-          return resolve(messages.slice(start + 1).filter((m) => m.role === 'assistant')
-            .flatMap((m) => m.content.filter((part) => part.type === 'toolCall').map((part) => part.name)));
+          const replies = messages.slice(start + 1).filter((m) => m.role === 'assistant');
+          if (['toolUse', 'pending', undefined].includes(replies.at(-1)?.stopReason)) return resolve(null);
+          return resolve(replies.flatMap((m) => m.content.filter((part) => part.type === 'toolCall').map((part) => part.name)));
         }
         resolve(null);
       };
