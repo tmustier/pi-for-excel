@@ -19,17 +19,13 @@ async function withBrowserBoundaries<T>(run: () => Promise<T>): Promise<T> {
   const hadDocument = Reflect.has(globalThis, "document");
   const previousDocument = Reflect.get(globalThis, "document");
   Reflect.set(globalThis, "document", new EventTarget());
-  Reflect.set(globalThis, "fetch", (input: RequestInfo | URL) => {
-    const response = new Response("ok", {
-      status: 200,
-      headers: {
-        [PROXY_HEALTH_HEADER]: "1",
-        [CODEX_WEBSOCKET_BRIDGE_HEADER]: "1",
-      },
-    });
-    Object.defineProperty(response, "url", { value: input instanceof Request ? input.url : String(input) });
-    return Promise.resolve(response);
-  });
+  Reflect.set(globalThis, "fetch", () => Promise.resolve(new Response("ok", {
+    status: 200,
+    headers: {
+      [PROXY_HEALTH_HEADER]: "1",
+      [CODEX_WEBSOCKET_BRIDGE_HEADER]: "1",
+    },
+  })));
   try {
     return await run();
   } finally {
@@ -58,17 +54,29 @@ void test("connection API selects the Codex WebSocket bridge only for ChatGPT GP
       let requestedUrl = "";
       faux.setResponses([async (_context, options) => {
         assert.ok(options?.fetch);
-        requestedUrl = (await options.fetch("https://chatgpt.com/backend-api/codex/responses")).url;
+        await options.fetch("https://chatgpt.com/backend-api/codex/responses");
         return fauxAssistantMessage("done");
       }]);
 
       const stream = await createOfficeStreamFn(
         () => Promise.resolve(`https://proxy-${index}.example`),
         models,
-      )(faux.getModel(), { messages: [] });
+      )(faux.getModel(), { messages: [] }, {
+        fetch: (input) => {
+          requestedUrl = input instanceof Request ? input.url : String(input);
+          return Promise.resolve(new Response("ok"));
+        },
+      });
       await stream.result();
 
-      assert.equal(new URL(requestedUrl).searchParams.get("pi_transport") === "codex-websocket", row.expectedTransport);
+      const request = new URL(requestedUrl);
+      if (row.provider === "openai") {
+        assert.equal(requestedUrl, "https://chatgpt.com/backend-api/codex/responses");
+        continue;
+      }
+      assert.equal(request.origin, `https://proxy-${index}.example`);
+      assert.equal(request.searchParams.get("url"), "https://chatgpt.com/backend-api/codex/responses");
+      assert.equal(request.searchParams.get("pi_transport") === "codex-websocket", row.expectedTransport);
     }
   });
 });

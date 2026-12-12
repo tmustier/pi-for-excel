@@ -89,20 +89,6 @@ function assertDirectRequestAllowed(model: Model<Api>): void {
   throw new Error(t("custom-gateway.error.plainHttpBlocked", { provider: model.provider, url: model.baseUrl }));
 }
 
-type OfficeProxyTransport = "codex-websocket";
-
-function proxiedFetch(
-  proxyUrl: string,
-  transport: OfficeProxyTransport | undefined,
-  innerFetch: typeof globalThis.fetch = globalThis.fetch,
-): typeof globalThis.fetch {
-  const prefix = `${normalizeProxyUrl(proxyUrl)}/?${transport ? `pi_transport=${transport}&` : ""}url=`;
-  return (input, init) => {
-    if (input instanceof Request) return innerFetch(new Request(`${prefix}${encodeURIComponent(input.url)}`, input), init);
-    return innerFetch(`${prefix}${encodeURIComponent(input instanceof URL ? input.href : input)}`, init);
-  };
-}
-
 export function requiresCodexWebSocketBridge(model: Pick<Model<Api>, "id" | "provider">): boolean {
   return model.provider === "openai-codex" && model.id === "gpt-5.6-luna";
 }
@@ -597,29 +583,28 @@ export function createOfficeStreamFn(
     }
 
     const validated = validateOfficeProxyUrl(proxyUrl);
-    let proxyTransport: OfficeProxyTransport | undefined;
-    if (needsCodexBridge) {
-      const bridgeSupported = await proxySupportsCodexWebSocketBridge(validated);
-      if (!bridgeSupported) {
-        throw new Error(
-          "GPT-5.6 Luna requires a newer Pi for Excel proxy with ChatGPT WebSocket support. " +
-          "Restart with: npx -y pi-for-excel-proxy@latest (central deployments: ask your administrator to upgrade the proxy).",
-        );
-      }
-      proxyTransport = "codex-websocket";
+    if (needsCodexBridge && !await proxySupportsCodexWebSocketBridge(validated)) {
+      throw new Error(
+        "GPT-5.6 Luna requires a newer Pi for Excel proxy with ChatGPT WebSocket support. " +
+        "Restart with: npx -y pi-for-excel-proxy@latest (central deployments: ask your administrator to upgrade the proxy).",
+      );
     }
 
+    const proxyPrefix = `${validated}/?${needsCodexBridge ? "pi_transport=codex-websocket&" : ""}url=`;
+    const innerFetch = effectiveOptions?.fetch ?? globalThis.fetch;
     const proxiedOptions: StreamOptions = {
       ...effectiveOptions,
-      fetch: proxiedFetch(validated, proxyTransport, effectiveOptions?.fetch),
-      ...(proxyTransport
+      fetch: (input, init) => {
+        const target = `${proxyPrefix}${encodeURIComponent(input instanceof Request ? input.url : String(input))}`;
+        return innerFetch(input instanceof Request ? new Request(target, input) : target, init);
+      },
+      ...(needsCodexBridge
         ? { sessionId: resolveCodexWebSocketBridgeSessionId(effectiveOptions?.sessionId), transport: "sse" }
         : {}),
     };
-    return streamWithProviderFailure((requestOptions) => modelsRuntime.streamSimple(
-      normalizedModel,
-      context,
-      requestOptions,
-    ), proxiedOptions);
+    return streamWithProviderFailure(
+      (requestOptions) => modelsRuntime.streamSimple(normalizedModel, context, requestOptions),
+      proxiedOptions,
+    );
   };
 }
