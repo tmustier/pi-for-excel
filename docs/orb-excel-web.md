@@ -44,6 +44,27 @@ instead (missing or rejected credentials), it fails at once. Check the workbook 
 afterwards (Office.js in the taskpane target) rather than trusting the reply.
 
 `PI_EXCEL_WEB_AUTH_JSON` currently holds an `openai-codex` (ChatGPT) OAuth credential.
+The taskpane accepts it only if it grants the connector scopes
+(`api.connectors.read api.connectors.invoke`); otherwise Pi shows a login
+overlay and the taskpane console logs `[auth] openai-codex: failed (OpenAI
+login needs to be refreshed for current Codex scopes...)`. A login from
+`pi auth login openai-codex` does not grant them. A Codex CLI login does:
+sign in with a throwaway home, then convert its tokens to pi's format and
+store the result as the secret:
+
+```bash
+export CODEX_HOME=$(mktemp -d)
+codex login
+node -e '
+const t = JSON.parse(require("fs").readFileSync(process.env.CODEX_HOME + "/auth.json", "utf8")).tokens;
+const claims = JSON.parse(Buffer.from(t.access_token.split(".")[1], "base64url"));
+console.log(JSON.stringify({ "openai-codex": { type: "oauth", access: t.access_token,
+  refresh: t.refresh_token, expires: claims.exp * 1000, accountId: t.account_id } }));
+' > pfe-auth.json
+amp secrets set PI_EXCEL_WEB_AUTH_JSON --project <project> --secret --data-file pfe-auth.json
+rm -rf pfe-auth.json "$CODEX_HOME"
+```
+
 Pi only refreshes it once the access token expires; refreshing rotates the
 refresh token and logs out every other copy, so when it nears expiry,
 replace the secret with a freshly exported one instead of letting orbs

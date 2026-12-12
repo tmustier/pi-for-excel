@@ -288,9 +288,30 @@ if (prompt) {
   turn = await evaluateIn(TASKPANE, `(() => {
     const all = document.body.innerText;
     const text = all.slice(all.lastIndexOf(${JSON.stringify(prompt.slice(0, 80))})).replace(/\\n{2,}/g, '\\n');
-    const tools = [...text.matchAll(/\\n([a-z][a-z_]*)\\nINPUT\\n/g)].map((m) => m[1]);
-    return { model: ${JSON.stringify(ready)}, tools, replyTail: text.slice(-1200) };
+    return { model: ${JSON.stringify(ready)}, replyTail: text.slice(-1200) };
   })()`);
+  turn.tools = await waitFor("the turn's tool calls in the saved session", () => evaluateIn(TASKPANE, `new Promise((resolve, reject) => {
+    const open = indexedDB.open('pi-for-excel');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const request = open.result.transaction('sessions').objectStore('sessions').getAll();
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const text = (content) => typeof content === 'string' ? content
+          : content.filter((part) => part.type === 'text').map((part) => part.text).join('');
+        for (const session of request.result.sort((a, b) => b.lastModified.localeCompare(a.lastModified))) {
+          const messages = session.messages;
+          const start = messages.findLastIndex((m) => m.role === 'user' && text(m.content) === ${JSON.stringify(prompt)});
+          if (start < 0) continue;
+          const last = messages[messages.length - 1];
+          if (last.role !== 'assistant' || ['toolUse', 'pending'].includes(last.stopReason)) return resolve(null);
+          return resolve(messages.slice(start + 1).filter((m) => m.role === 'assistant')
+            .flatMap((m) => m.content.filter((part) => part.type === 'toolCall').map((part) => part.name)));
+        }
+        resolve(null);
+      };
+    };
+  })`), 30_000);
   turn.seconds = Math.round((Date.now() - started) / 1000);
   log(`Turn finished in ${turn.seconds}s with ${turn.tools.length} tool call(s)`);
 }
