@@ -290,28 +290,24 @@ if (prompt) {
     const text = all.slice(all.lastIndexOf(${JSON.stringify(prompt.slice(0, 80))})).replace(/\\n{2,}/g, '\\n');
     return { model: ${JSON.stringify(ready)}, replyTail: text.slice(-1200) };
   })()`);
-  turn.tools = await waitFor("the turn's tool calls in the saved session", () => evaluateIn(TASKPANE, `new Promise((resolve, reject) => {
-    const open = indexedDB.open('pi-for-excel');
-    open.onerror = () => reject(open.error);
-    open.onsuccess = () => {
-      const request = open.result.transaction('sessions').objectStore('sessions').getAll();
-      request.onerror = () => reject(request.error);
-      request.onsuccess = () => {
-        const text = (content) => typeof content === 'string' ? content
-          : content.filter((part) => part.type === 'text').map((part) => part.text).join('');
-        for (const session of request.result.sort((a, b) => b.lastModified.localeCompare(a.lastModified))) {
-          const messages = session.messages;
-          const start = messages.findLastIndex((m) => m.role === 'user' && text(m.content) === ${JSON.stringify(prompt)});
-          if (start < 0) continue;
-          const replies = messages.slice(start + 1).filter((m) => m.role === 'assistant');
-          if (['toolUse', 'pending', undefined].includes(replies.at(-1)?.stopReason)) return resolve(null);
-          return resolve(replies.flatMap((m) => m.content.filter((part) => part.type === 'toolCall').map((part) => part.name)));
-        }
-        resolve(null);
-      };
-    };
-  })`), 30_000);
   turn.seconds = Math.round((Date.now() - started) / 1000);
+  turn.tools = await waitFor("the turn's tool calls in the saved session", () => evaluateIn(TASKPANE, `(async () => {
+    const settle = (request) => new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const db = await settle(indexedDB.open('pi-for-excel'));
+    const sessions = await settle(db.transaction('sessions').objectStore('sessions').getAll());
+    db.close();
+    for (const { messages } of sessions.sort((a, b) => b.lastModified.localeCompare(a.lastModified))) {
+      const start = messages.findLastIndex((m) => m.role === 'user' && m.content[0]?.text === ${JSON.stringify(prompt.trim())});
+      if (start < 0) continue;
+      const replies = messages.slice(start + 1).filter((m) => m.role === 'assistant');
+      if ([undefined, 'toolUse'].includes(replies.at(-1)?.stopReason)) return null;
+      return replies.flatMap((m) => m.content.filter((part) => part.type === 'toolCall').map((part) => part.name));
+    }
+    return null;
+  })()`), 30_000);
   log(`Turn finished in ${turn.seconds}s with ${turn.tools.length} tool call(s)`);
 }
 
