@@ -45,9 +45,4 @@ Before packing/publishing, `prepack` copies runtime files from repo root:
 
 - `scripts/tmux-bridge-server.mjs`
 
-Publish from this directory:
-
-```bash
-cd pkg/tmux-bridge
-npm publish
-```
+Release by bumping `version` in `pkg/tmux-bridge/package.json`, merging to `main`, then pushing the tag `tmux-bridge/v<version>` from that commit. [`publish-helpers.yml`](../../.github/workflows/publish-helpers.yml) runs `prepack` and publishes through npm trusted publishing, with provenance; npm refuses tokens for this package.
