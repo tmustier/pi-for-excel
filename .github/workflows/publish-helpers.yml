@@ -74,6 +74,7 @@ jobs:
           node-version: 24.24.0
           package-manager-cache: false # no shared cache in a release workflow
       # No dependency install. `prepack` copies the server scripts from the repository root.
+      # The helpers only publish `-pre` versions, and npm needs a tag for those; users install `latest`.
       - name: Publish
         working-directory: ${{ needs.verify.outputs.directory }}
-        run: npm publish --access public
+        run: npm publish --access public --tag latest
