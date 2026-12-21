@@ -1,6 +1,11 @@
 {
   "name": "pi-for-excel-tmux-bridge",
-  "version": "0.1.3-pre",
+  "version": "0.1.4-pre",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tmustier/pi-for-excel.git",
+    "directory": "pkg/tmux-bridge"
+  },
   "description": "One-command local HTTPS tmux bridge helper for Pi for Excel.",
   "type": "module",
   "bin": {

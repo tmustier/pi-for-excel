@@ -1,0 +1,79 @@
+name: Publish helper packages
+
+# Publishes one helper CLI package from pkg/ per tag through npm trusted publishing (OIDC): no npm
+# token is stored anywhere. npm accepts this workflow file, from this repository, in the `npm`
+# environment, only. Release: bump pkg/<name>/package.json, merge to main, then push
+# `<name>/v<version>` from that commit, for example `proxy/v0.2.9-pre`.
+on:
+  push:
+    tags:
+      - "proxy/v*"
+      - "python-bridge/v*"
+      - "tmux-bridge/v*"
+
+permissions: {}
+
+concurrency:
+  group: publish-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      directory: ${{ steps.resolve.outputs.directory }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.24.0
+          package-manager-cache: false # no shared cache in a release workflow
+      - name: Resolve the package and check the tag
+        id: resolve
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ! [[ "$TAG" =~ ^(proxy|python-bridge|tmux-bridge)/v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?)$ ]]; then
+            echo "::error::Unexpected tag $TAG"; exit 1
+          fi
+          directory="pkg/${BASH_REMATCH[1]}"; version="${BASH_REMATCH[2]}"
+          name="$(node -p "require('./$directory/package.json').name")"
+          actual="$(node -p "require('./$directory/package.json').version")"
+          if [ "$actual" != "$version" ]; then
+            echo "::error::$TAG does not match $directory/package.json version $actual"; exit 1
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$TAG is not on main"; exit 1
+          fi
+          if npm view "$name@$version" version >/dev/null 2>&1; then
+            echo "::error::$name@$version is already published"; exit 1
+          fi
+          echo "directory=$directory" >> "$GITHUB_OUTPUT"
+      - run: npm ci --ignore-scripts
+      # The helpers ship the repository's server scripts; these suites cover them.
+      - run: npm run test:security
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write # OIDC for npm trusted publishing and provenance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.24.0
+          package-manager-cache: false # no shared cache in a release workflow
+      # No dependency install. `prepack` copies the server scripts from the repository root.
+      - name: Publish
+        working-directory: ${{ needs.verify.outputs.directory }}
+        run: npm publish --access public

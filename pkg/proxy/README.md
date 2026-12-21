@@ -37,9 +37,4 @@ Before packing/publishing, `prepack` copies runtime files from repo root:
 - `scripts/proxy-target-policy.mjs`
 - `scripts/proxy-client-policy.mjs`
 
-Publish from this directory:
-
-```bash
-cd pkg/proxy
-npm publish
-```
+Release by bumping `version` in `pkg/proxy/package.json`, merging to `main`, then pushing the tag `proxy/v<version>` from that commit. [`publish-helpers.yml`](../../.github/workflows/publish-helpers.yml) runs `prepack` and publishes through npm trusted publishing, with provenance; npm refuses tokens for this package.

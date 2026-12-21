@@ -1,6 +1,11 @@
 {
   "name": "pi-for-excel-proxy",
-  "version": "0.2.8-pre",
+  "version": "0.2.9-pre",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tmustier/pi-for-excel.git",
+    "directory": "pkg/proxy"
+  },
   "description": "One-command local HTTPS proxy helper for Pi for Excel OAuth logins.",
   "type": "module",
   "bin": {
